@@ -1,0 +1,26 @@
+/artifacts/
+/bin/
+/obj/
+.vs/
+.idea/
+.vscode/
+*.user
+*.suo
+*.exe
+*.dll
+*.pdb
+*.rsp
+*.zip
+*.7z
+*.log
+*.bak
+*.sav
+*.dat
+*.cfg
+*.env
+.env*
+/BepInEx/
+/Darkwood_Data/
+# Translation packs are distributed with the game mod, outside Git.
+/assets/Localization/
+zh-CN.json
