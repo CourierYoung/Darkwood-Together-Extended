@@ -6,6 +6,7 @@ using System.IO.Compression;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using static DarkwoodTogether.Setup.SetupText;
 
 namespace DarkwoodTogether.Setup
 {
@@ -49,7 +50,7 @@ namespace DarkwoodTogether.Setup
         internal string BackupDirectory => preserve ? transaction : null;
 
         static Stream Resource(string name) => typeof(Installer).Assembly.GetManifestResourceStream(name)
-            ?? throw new InvalidDataException("Missing installer resource: " + name);
+            ?? throw new InvalidDataException(T("Missing installer resource: {0}", name));
 
         static string Current(string file) => File.Exists(file) ? Paths.Digest(file) : null;
 
@@ -62,7 +63,7 @@ namespace DarkwoodTogether.Setup
                 if (!IncompatibleNames.Contains(Path.GetFileName(file))) continue;
                 string name = file.Substring(root.Length + 1);
                 if (Previous.ContainsKey(name) || string.Equals(name, Plugin, StringComparison.OrdinalIgnoreCase)) continue;
-                throw new IOException("Another multiplayer or 3D plugin is active. Move it out of BepInEx/plugins first:\n" + file);
+                throw new IOException(T("Another multiplayer or 3D plugin is active. Move it out of BepInEx/plugins first:\n{0}", file));
             }
             foreach (var child in Directory.EnumerateDirectories(folder)) CheckOtherMods(child, root);
         }
@@ -76,18 +77,18 @@ namespace DarkwoodTogether.Setup
                 {
                     if (string.IsNullOrWhiteSpace(line)) continue;
                     if (line.Length < 67 || line[64] != ' ' || line[65] != ' ' ||
-                        !line.Substring(0, 64).All(Uri.IsHexDigit)) throw new InvalidDataException("Invalid file list.");
+                        !line.Substring(0, 64).All(Uri.IsHexDigit)) throw new InvalidDataException(T("Invalid file list."));
                     string name = line.Substring(66).Replace('/', '\\');
                     if (!(name == "winhttp.dll" || name == "doorstop_config.ini" || name == Plugin ||
                           (name.StartsWith(@"BepInEx\core\", StringComparison.Ordinal) && name.EndsWith(".dll", StringComparison.Ordinal))))
-                        throw new InvalidDataException("Unexpected installer file: " + name);
+                        throw new InvalidDataException(T("Unexpected installer file: {0}", name));
                     Paths.Child(root, name);
                     hashes.Add(name, line.Substring(0, 64).ToUpperInvariant());
                 }
             }
             foreach (string required in new[] { "winhttp.dll", "doorstop_config.ini", @"BepInEx\core\BepInEx.dll",
                         @"BepInEx\core\BepInEx.Preloader.dll", Plugin })
-                if (!hashes.ContainsKey(required)) throw new InvalidDataException("Missing " + required);
+                if (!hashes.ContainsKey(required)) throw new InvalidDataException(T("Missing {0}", required));
         }
 
         void Plan(string name, string expected)
@@ -100,20 +101,19 @@ namespace DarkwoodTogether.Setup
                 if (expected == null)
                 {
                     if (before != Previous[name]) throw new IOException(
-                        "Found a different version of " + name + ". Move it outside BepInEx/plugins before installing.");
+                        T("Found a different version of {0}. Move it outside BepInEx/plugins before installing.", name));
                 }
                 else if (name != Plugin &&
                     !(name == "doorstop_config.ini" && before == "F14935E62B25FB050799A3F4F5793DEA7FF7E9C1160B27B8F5A441B7ACDC385E"))
                     throw new IOException(
-                    "An existing loader file differs from this release. Setup will not overwrite it.\n" + path +
-                    "\nUse a clean Steam installation or restore the matching BepInEx files.");
+                    T("An existing loader file differs from this release. Setup will not overwrite it.\n{0}\nUse a clean Steam installation or restore the matching BepInEx files.", path));
             }
             changes.Add(new Change { Name = name, Destination = path, Before = before, After = expected });
         }
 
         internal void Inspect(bool verifyOnly)
         {
-            report(4, "Checking the game version...");
+            report(4, T("Checking the game version..."));
             Paths.CheckGame(root);
             if (!verifyOnly) Paths.CheckStopped();
             var state = Path.Combine(root, ".DarkwoodTogether");
@@ -121,8 +121,8 @@ namespace DarkwoodTogether.Setup
             if (Directory.Exists(state))
                 foreach (var d in Directory.EnumerateDirectories(state, "backup-*"))
                     if (File.Exists(Path.Combine(d, "pending.txt"))) throw new IOException(
-                        "An earlier installation was interrupted. Check the recovery files before continuing:\n" + d);
-            report(10, "Checking existing mods...");
+                        T("An earlier installation was interrupted. Check the recovery files before continuing:\n{0}", d));
+            report(10, T("Checking existing mods..."));
             CheckOtherMods(Path.Combine(root, @"BepInEx\plugins"), root);
             ReadManifest();
             // Empty plan: hash every packaged entry in memory before checking
@@ -139,7 +139,7 @@ namespace DarkwoodTogether.Setup
             if (Directory.Exists(dir)) { Paths.CheckDirectory(dir); return; }
             var parent = Path.GetDirectoryName(dir);
             if (string.IsNullOrEmpty(parent) || !dir.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Invalid installation folder.");
+                throw new IOException(T("Invalid installation folder."));
             EnsureFolder(parent);
             Directory.CreateDirectory(dir);
             Paths.CheckDirectory(dir);
@@ -155,7 +155,7 @@ namespace DarkwoodTogether.Setup
                 {
                     string name = entry.FullName.Replace('/', '\\');
                     if (!hashes.TryGetValue(name, out string expected) || !names.Add(name))
-                        throw new InvalidDataException("Bad package entry: " + name);
+                        throw new InvalidDataException(T("Bad package entry: {0}", name));
                     string digest;
                     var change = changes.FirstOrDefault(c => c.Name == name);
                     using (var source = entry.Open())
@@ -168,11 +168,11 @@ namespace DarkwoodTogether.Setup
                             digest = Paths.Digest(change.Staged);
                         }
                     }
-                    if (digest != expected) throw new InvalidDataException("The installer is damaged. Download a fresh copy.\n" + name);
-                    report(12 + 24 * names.Count / hashes.Count, "Checking package files...");
+                    if (digest != expected) throw new InvalidDataException(T("The installer is damaged. Download a fresh copy.\n{0}", name));
+                    report(12 + 24 * names.Count / hashes.Count, T("Checking package files..."));
                 }
             }
-            if (names.Count != hashes.Count) throw new InvalidDataException("The installation package is incomplete.");
+            if (names.Count != hashes.Count) throw new InvalidDataException(T("The installation package is incomplete."));
         }
 
         void Verify()
@@ -181,12 +181,12 @@ namespace DarkwoodTogether.Setup
             foreach (var pair in hashes)
             {
                 if (Current(Paths.Child(root, pair.Key)) != pair.Value)
-                    throw new IOException("Verification failed for " + pair.Key + ". The file is missing or has changed.");
-                report(70 + 29 * ++done / hashes.Count, "Verifying " + Path.GetFileName(pair.Key) + "...");
+                    throw new IOException(T("Verification failed for {0}. The file is missing or has changed.", pair.Key));
+                report(70 + 29 * ++done / hashes.Count, T("Verifying {0}...", Path.GetFileName(pair.Key)));
             }
             foreach (var key in Previous.Keys)
-                if (File.Exists(Paths.Child(root, key))) throw new IOException("An old plugin is still active: " + key);
-            report(100, "All " + hashes.Count + " files verified.");
+                if (File.Exists(Paths.Child(root, key))) throw new IOException(T("An old plugin is still active: {0}", key));
+            report(100, T("All {0} files verified.", hashes.Count));
         }
 
         void Prepare()
@@ -213,12 +213,12 @@ namespace DarkwoodTogether.Setup
                 try
                 {
                     string dest = Paths.Child(root, c.Name);
-                    if (Current(dest) != c.After) throw new IOException("File changed outside setup.");
-                    if (c.Before != null && Current(c.Backup) != c.Before) throw new IOException("Backup differs.");
+                    if (Current(dest) != c.After) throw new IOException(T("File changed outside setup."));
+                    if (c.Before != null && Current(c.Backup) != c.Before) throw new IOException(T("Backup differs."));
                     if (c.Before == null) File.Delete(dest);
                     else if (c.After == null) File.Move(c.Backup, dest);
                     else File.Replace(c.Backup, dest, null);
-                    if (Current(dest) != c.Before) throw new IOException("Restored file did not verify.");
+                    if (Current(dest) != c.Before) throw new IOException(T("Restored file did not verify."));
                 }
                 catch (Exception ex) { errors.Add(c.Name + " — " + ex.Message); }
             }
@@ -250,14 +250,14 @@ namespace DarkwoodTogether.Setup
                 foreach (var c in changes)
                 {
                     if (Paths.Child(root, c.Name) != c.Destination || Current(c.Destination) != c.Before)
-                        throw new IOException("A file changed while setup was running: " + c.Name);
+                        throw new IOException(T("A file changed while setup was running: {0}", c.Name));
                     EnsureFolder(Path.GetDirectoryName(c.Destination));
                     if (c.After == null) File.Move(c.Destination, c.Backup);
                     else if (c.Before == null) File.Move(c.Staged, c.Destination);
                     else File.Replace(c.Staged, c.Destination, c.Backup);
                     c.Applied = true;
-                    if (c.Before != null && Current(c.Backup) != c.Before) throw new IOException("Could not verify the backup: " + c.Name);
-                    report(36 + 34 * ++n / changes.Count, "Installing " + Path.GetFileName(c.Destination) + "...");
+                    if (c.Before != null && Current(c.Backup) != c.Before) throw new IOException(T("Could not verify the backup: {0}", c.Name));
+                    report(36 + 34 * ++n / changes.Count, T("Installing {0}...", Path.GetFileName(c.Destination)));
                 }
                 Verify();
                 if (Upgrades != 0)
@@ -272,10 +272,10 @@ namespace DarkwoodTogether.Setup
                 if (errors.Count > 0)
                 {
                     preserve = true;
-                    throw new IOException(failure.Message + "\nRecovery is incomplete. Keep this folder:\n" + transaction +
+                    throw new IOException(failure.Message + "\n" + T("Recovery is incomplete. Keep this folder:\n{0}", transaction) +
                         "\n" + string.Join("\n", errors), failure);
                 }
-                throw new IOException(failure.Message + "\nNo changes were kept.", failure);
+                throw new IOException(failure.Message + "\n" + T("No changes were kept."), failure);
             }
             finally
             {

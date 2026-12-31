@@ -6,7 +6,9 @@ Use PowerShell 7 on Windows with the .NET SDK, .NET Framework 4.x and a local
 Darkwood 1.4.2 installation. BepInExDir is the extracted BepInEx 5.4.23.6 x64
 root containing winhttp.dll and BepInEx/core. It defaults to the game folder.
 Use the .NET 10.0.405 SDK for 2.3.15. To include Chinese, supply the separate
-UTF-8 translation pack at assets/Localization/zh-CN.json before building.
+UTF-8 translation packs in assets/Localization before building. The game uses
+zh-CN.json. Setup uses Setup.zh-CN.tsv with one English key and one translation
+per line, separated by a tab. Represent line breaks with \n in both columns.
 .EXAMPLE
 ./tools/Build-DarkwoodTogether.ps1 -GameDir $env:DARKWOOD_DIR
 #>
@@ -153,6 +155,12 @@ $options = @('/target:winexe', '/platform:x64', '/warnaserror+', ('/out:"' + $ou
     ('/resource:"' + $manifest + '",Files.sha256'), ('/resource:"' + $credits + '",Credits'))
 $options += @('mscorlib', 'System', 'System.Core', 'System.Drawing', 'System.Windows.Forms', 'System.IO.Compression', 'System.Xml' |
     ForEach-Object { '/reference:"' + $framework + '\' + $_ + '.dll"' })
-$options += @('Installer.cs', 'Paths.cs', 'Program.cs' | ForEach-Object { '"' + (Join-Path $setupDir $_) + '"' })
+$setupPack = Join-Path $project 'assets\Localization\Setup.zh-CN.tsv'
+if (Test-Path -LiteralPath $setupPack -PathType Leaf) {
+    $options += '/resource:"' + $setupPack + '",Setup.zh-CN.tsv'
+} else {
+    Write-Warning 'Setup translation pack missing. The installer will use English.'
+}
+$options += @('Installer.cs', 'Paths.cs', 'Program.cs', 'SetupText.cs' | ForEach-Object { '"' + (Join-Path $setupDir $_) + '"' })
 Invoke-Compiler 'Setup' $options
 foreach ($file in $plugin, $output) { Write-Output ("{0}  {1}" -f (Read-Digest $file), $file) }

@@ -7,6 +7,7 @@ using System.Linq;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
+using static DarkwoodTogether.Setup.SetupText;
 
 namespace DarkwoodTogether.Setup
 {
@@ -56,10 +57,10 @@ namespace DarkwoodTogether.Setup
         {
             string value = (path ?? "").Trim().Trim('"').Replace('/', '\\');
             if (value.Length < 3 || !char.IsLetter(value[0]) || value[1] != ':' || value[2] != '\\' ||
-                value.IndexOf(':', 2) >= 0) throw new IOException("Select a local folder containing Darkwood.exe.");
+                value.IndexOf(':', 2) >= 0) throw new IOException(T("Select a local folder containing Darkwood.exe."));
             var full = Path.GetFullPath(value);
             if (Equal(Path.GetFileName(full), GameExe) && File.Exists(full)) full = Path.GetDirectoryName(full);
-            if (full.Length <= 3) throw new IOException("Select the game folder, not a drive root.");
+            if (full.Length <= 3) throw new IOException(T("Select the game folder, not a drive root."));
             return full.TrimEnd('\\');
         }
 
@@ -108,7 +109,7 @@ namespace DarkwoodTogether.Setup
         {
             for (var d = new DirectoryInfo(path); d != null; d = d.Parent)
                 if (d.Exists && (d.Attributes & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException("Please use the physical game folder. This path redirects to another location: " + d.FullName);
+                    throw new IOException(T("Please use the physical game folder. This path redirects to another location: {0}", d.FullName));
         }
 
         internal static string Child(string root, string relative)
@@ -116,14 +117,14 @@ namespace DarkwoodTogether.Setup
             string full = Path.GetFullPath(Path.Combine(root, relative));
             if (!full.StartsWith(root + "\\", StringComparison.OrdinalIgnoreCase) ||
                 relative.IndexOf(':') >= 0 || relative.Contains("..") || Path.IsPathRooted(relative))
-                throw new IOException("Unexpected package path: " + relative);
+                throw new IOException(T("Unexpected package path: {0}", relative));
             CheckDirectory(Path.GetDirectoryName(full));
             FileAttributes attr;
             try { attr = File.GetAttributes(full); }
             catch (FileNotFoundException) { return full; }
             catch (DirectoryNotFoundException) { return full; }
             if ((attr & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0)
-                throw new IOException("Expected a regular file: " + full);
+                throw new IOException(T("Expected a regular file: {0}", full));
             return full;
         }
 
@@ -134,18 +135,18 @@ namespace DarkwoodTogether.Setup
             if (!File.Exists(Child(root, GameExe)) || !File.Exists(Child(root, "UnityPlayer.dll")) ||
                 !File.Exists(Child(root, Managed + "com.rlabrecque.steamworks.net.dll")) ||
                 !File.Exists(Child(root, Managed + "Assembly-CSharp.dll")))
-                throw new IOException("Choose the Steam game folder containing Darkwood.exe and Darkwood_Data.");
+                throw new IOException(T("Choose the Steam game folder containing Darkwood.exe and Darkwood_Data."));
             if (Digest(Child(root, Managed + "Assembly-CSharp.dll")) !=
                 "A5AF1FEFBFB8D8EF1AAE96DB82742189DE130B948F945BEBE6B22AB2D4B9890C" ||
                 Digest(Child(root, Managed + "com.rlabrecque.steamworks.net.dll")) !=
                 "F85E0C0FC37C0D4919E16243A04057E0EBB791539D37B9B23D2DEADD80C8A618")
-                throw new IOException("This release supports Darkwood 1.4.2 for Windows (Steam). The selected game files do not match.");
+                throw new IOException(T("This release supports Darkwood 1.4.2 for Windows (Steam). The selected game files do not match."));
             using (var binary = new BinaryReader(File.OpenRead(Child(root, GameExe))))
             {
                 binary.BaseStream.Position = 0x3c;
                 binary.BaseStream.Position = binary.ReadInt32();
                 if (binary.ReadUInt32() != 0x4550 || binary.ReadUInt16() != 0x8664)
-                    throw new IOException("Darkwood.exe must be the 64-bit Windows game.");
+                    throw new IOException(T("Darkwood.exe must be the 64-bit Windows game."));
             }
         }
 
@@ -175,7 +176,7 @@ namespace DarkwoodTogether.Setup
         {
             var games = Process.GetProcessesByName("Darkwood");
             foreach (var process in games) process.Dispose();
-            if (games.Length != 0) throw new IOException("Darkwood is already running. Close it before trying again.");
+            if (games.Length != 0) throw new IOException(T("Darkwood is already running. Close it before trying again."));
         }
     }
 }
